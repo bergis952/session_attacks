@@ -1,0 +1,11 @@
+d:\Engage\RustProjects\session_attacks\target\debug\deps\unity_nx_macro-a1167b9cbdb62625.d: D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\lib.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\from_pattern.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\util\mod.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\util\kv_parser.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\class_attrs.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\field.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\method.rs
+
+d:\Engage\RustProjects\session_attacks\target\debug\deps\unity_nx_macro-a1167b9cbdb62625.dll: D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\lib.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\from_pattern.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\util\mod.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\util\kv_parser.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\class_attrs.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\field.rs D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\method.rs
+
+D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\lib.rs:
+D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\from_pattern.rs:
+D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\util\mod.rs:
+D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\util\kv_parser.rs:
+D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\class_attrs.rs:
+D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\field.rs:
+D:\Rust\cargo\git\checkouts\unity-nx-7b9f1caa6612a400\8eed531\unity-nx-macro\src\data_models\method.rs:

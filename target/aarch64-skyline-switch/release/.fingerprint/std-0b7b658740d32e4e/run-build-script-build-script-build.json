@@ -1,0 +1,1 @@
+{"rustc":14867958148369463991,"features":"","declared_features":"","target":0,"profile":0,"path":0,"deps":[[3778966308548958430,"build_script_build",false,8420916941103391057]],"local":[{"RerunIfChanged":{"output":"aarch64-skyline-switch\\release\\build\\std-0b7b658740d32e4e\\output","paths":["build.rs"]}}],"rustflags":["--cfg","skyline_std_v3"],"config":0,"compile_kind":0}
