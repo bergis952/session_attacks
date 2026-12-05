@@ -35,14 +35,26 @@ use engage::system::collections::generic::IList_1;
 use engage::app::CalculatorManager;
 use engage::app::gamecalculator::GameCalculator;
 mod skills;
-mod active;
 
 static mut IS_SESSION_ATTACK: bool = false;
-static mut ACTIVE_SESSION_UNITS: Vec<SessionUnit> = Vec::new();
+//static mut ACTIVE_SESSION_UNITS: Vec<SessionUnit> = Vec::new();
 
+//I use this little guy to store useful information about a Unit & their role in the chain/session
+#[derive(Clone)]
+pub struct SessionUnit {
+        pub equipped_sids: List_1<SkillData>,
+        pub battle_info: BattleInfoSide,
+        pub equipped_item: ItemData,
+        pub original_index: i32,
+        //pub active_session: Option<SkillData>,
+    }
 
-//Is unit able to trigger Session Attack?
-pub fn can_session (current: BattleInfoSide) -> (bool, bool, SkillData) {
+//Is unit at advantage?
+//Does unit have the Session Attack skill?
+//gets the Skill data for that too ^
+pub fn can_session (
+    current: BattleInfoSide) -> (bool, bool, SkillData) {
+
     let has_advantage = is_advantage(current);
     let (has_skill, skill_data) = has_session_skill(current);
 
@@ -50,7 +62,10 @@ pub fn can_session (current: BattleInfoSide) -> (bool, bool, SkillData) {
 }
 
 //Calculates various types of advantage
-pub fn is_advantage (current: BattleInfoSide) -> bool{
+//Decided not to go with magic advantage becuase it isn't already a "thing" in Engage, and elemental weaknes ses ar more of an SMT thing anyways
+pub fn is_advantage (
+    current: BattleInfoSide) -> bool{
+
     let off_wep = current.m_unit_item().m_item();
     let def_wep = current.m_reverse().m_unit_item().m_item();
     
@@ -81,8 +96,10 @@ pub fn is_advantage (current: BattleInfoSide) -> bool{
     advantage
 }
 
-//does unit have Session Skill
-pub fn has_session_skill (current: BattleInfoSide) -> (bool, SkillData){
+//does unit have SessionAttack Skill
+pub fn has_session_skill (
+    current: BattleInfoSide) -> (bool, SkillData){
+
     let skill_list = current.m_unit().m_mask_skill().m_list();
     for mut skill_entity in skill_list.iter(){
         let skill = skill_entity.get_skill();
@@ -94,17 +111,9 @@ pub fn has_session_skill (current: BattleInfoSide) -> (bool, SkillData){
     return (false, SkillData::null());
 }
 
-#[derive(Clone)]
-pub struct SessionUnit {
-        pub equipped_sids: List_1<SkillData>,
-        pub battle_info: BattleInfoSide,
-        pub equipped_item: ItemData,
-        pub original_index: i32,
-        pub active_session: Option<SkillData>,
-    }
-
-//get eligable un its
-pub fn get_session_units (info_list: List_1<BattleInfoSide>) -> Vec<SessionUnit> {
+//get eligable units
+pub fn get_session_units (
+    info_list: List_1<BattleInfoSide>) -> Vec<SessionUnit> {
     
     let mut session_unit_list: Vec<SessionUnit> = Vec::new();
 
@@ -113,7 +122,7 @@ pub fn get_session_units (info_list: List_1<BattleInfoSide>) -> Vec<SessionUnit>
         let skill_list = this_unit.m_equip_skill().m_list();
         
         let unit_equipped_skills = List_1::<SkillData>::new();
-
+//goes through the list of a unit's skills and grabs the ones that match up to the skills defind in "skills.rs"
         for mut skill_ent in skill_list.iter(){
             let skill = skill_ent.get_skill();
             let my_sid = skill.m_prefixless_sid().to_string();           
@@ -127,44 +136,59 @@ pub fn get_session_units (info_list: List_1<BattleInfoSide>) -> Vec<SessionUnit>
                 battle_info: list_unit,
                 equipped_item: list_unit.m_unit_item().m_item(),
                 original_index: index as i32,
-                active_session: None,
+                //active_session: None,
             });
         }
     }
     session_unit_list
 }
+
+//the next two functions are the ones that sort the units
+//When a unit triggers a Session Attack, it looks for units that have an eligable followup skill
+//Then we go through all the units in range and construct a list of "viable sessions"
+//  and keep going to be sure the longest possible session chain was selected
+
+
+//For example:
+//  The initiator, Rafal, attacks at advantage w/ and axe.
+//  Alear is equipped with a sword and has the "Axe Session" skill, he does the first follow-up.
+//  Nel is equipped with a lance and has the "Sword Session" skill, she does the second follow-up.
+//  Ivy is equipped with a tome and has the "Lance Session" skill, she does the third follow-up.
+//  No one is in range with the "Tome Session" skill, so the Session Attack ends with Ivy
+
 pub fn sort_session_attacks (
     current: BattleInfoSide, 
     chain_unit_list: List_1<BattleInfoSide>, 
     session_unit_list: Vec<SessionUnit>) -> List_1<BattleInfoSide> {
-        unsafe {
-            ACTIVE_SESSION_UNITS.clear();
+    unsafe {
+        //ACTIVE_SESSION_UNITS.clear();
+    
+        let mut candidate_list: Vec<SessionUnit> = Vec::new();
+        let mut longest_list: Vec<SessionUnit> = Vec::new();
+
+        //Gets the weapon of the unit who initiated combat, and checks if any of the chain-attack elligable allies have a skill that can follow it.
+        let initiator_weapon_kind = current.m_unit_item().m_item().get_kind();
         
-            let mut candidate_list: Vec<SessionUnit> = Vec::new();
-            let mut longest_list: Vec<SessionUnit> = Vec::new();
-
-            //Gets the weapon of the unit who initiated combat, and checks if any of the chain-attack elligable allies have a skill that can follow it.
-            let initiator_weapon_kind = current.m_unit_item().m_item().get_kind();
-            
-            let (can_follow, followable_units) = can_anyone_follow(&session_unit_list, initiator_weapon_kind);
-            if can_follow{
-                find_longest_session(
-                            &session_unit_list,
-                            &followable_units,
-                            &mut candidate_list,
-                            &mut longest_list,
-                        );
-            }
-
-            let new_chain_list = List_1::<BattleInfoSide>::new();
-            for unit in &longest_list {
-                new_chain_list.add(chain_unit_list.get_item(unit.original_index));
-            }
-
-            ACTIVE_SESSION_UNITS.extend(longest_list);
-            new_chain_list
+        let (can_follow, followable_units) = can_anyone_follow(&session_unit_list, initiator_weapon_kind);
+        if can_follow{
+            find_longest_session(
+                        &session_unit_list,
+                        &followable_units,
+                        &mut candidate_list,
+                        &mut longest_list,
+                    );
         }
+
+        //adds all the units in the longest valid chain to a List_1 that will be used to replace the original list from CalcChainAttackSides
+        let new_chain_list = List_1::<BattleInfoSide>::new();
+        for unit in &longest_list {
+            new_chain_list.add(chain_unit_list.get_item(unit.original_index));
+        }
+
+        //ACTIVE_SESSION_UNITS.extend(longest_list);
+        new_chain_list
     }
+}
 pub fn find_longest_session(
     session_unit_list: &Vec<SessionUnit>,
     followable_units: &Vec <SessionUnit>, 
@@ -172,29 +196,30 @@ pub fn find_longest_session(
     longest_list: &mut Vec<SessionUnit>){
 
     for session_unit in followable_units.iter(){
-            if candidate_list.iter().any(|unit| unit.original_index == session_unit.original_index) {
-                continue;
-            }
-
-            candidate_list.push(session_unit.clone());
-
-            let session_unit_weapon_kind = session_unit.equipped_item.get_kind();
-            let (can_follow, followable_units) = can_anyone_follow(session_unit_list, session_unit_weapon_kind);
-            if can_follow{
-                find_longest_session(
-                    session_unit_list,
-                    &followable_units,
-                    candidate_list,
-                    longest_list,
-                );
-            }
-            
-            if candidate_list.len() > longest_list.len(){
-                longest_list.clone_from(candidate_list);
-            }
-            candidate_list.pop();
+        if candidate_list.iter().any(|unit| unit.original_index == session_unit.original_index) {
+            continue;
         }
+
+        candidate_list.push(session_unit.clone());
+
+        let session_unit_weapon_kind = session_unit.equipped_item.get_kind();
+        let (can_follow, followable_units) = can_anyone_follow(session_unit_list, session_unit_weapon_kind);
+        if can_follow{
+            find_longest_session(
+                session_unit_list,
+                &followable_units,
+                candidate_list,
+                longest_list,
+            );
+        }
+        
+        if candidate_list.len() > longest_list.len(){
+            longest_list.clone_from(candidate_list);
+        }
+        candidate_list.pop();
     }
+}
+
 
 pub fn can_anyone_follow<'a>(
     session_unit_list: &Vec<SessionUnit>, 
@@ -209,7 +234,7 @@ pub fn can_anyone_follow<'a>(
                 |session_skill| session_skill.sid == sid
             ) {
                 if session_skill.trigger_weapon_kind == initiator_weapon_kind.value {
-                    session_unit.active_session = Some(skill);
+                    //session_unit.active_session = Some(skill);
                     follow_units.push(session_unit.clone());
                     break;
                 }
@@ -224,12 +249,18 @@ pub fn can_anyone_follow<'a>(
 
 //Hooks
 
+
+//don't know if there was a better way of doing this than just rewritting CalcOrders...
+//All I'm doing here is near the end where I'm figuring out if we are in a session attack, then swapping the order from:
+//  Chain Attack -> Regular Combat
+//              to
+//  Regular Combat -> Session Attack
+
 #[unity::hook("App", "BattleCalculator", "CalcOrders")]
 pub fn battlecalculator_calcorders(
     this: BattleCalculator,
     orders: BattleCalculator_OrderList,
-    _method_info: OptionalMethod
-) -> bool {
+    _method_info: OptionalMethod) -> bool {
     let orders_list = orders.base().m_list();
     let mut index_b = 1;
 
@@ -258,8 +289,18 @@ pub fn battlecalculator_calcorders(
         let (unit_has_advantage, unit_has_skill, unit_session_skill) = can_session(item);
         let unit_can_session = unit_has_advantage && unit_has_skill;
 
+//this stuff below is the only thing that really matters here (to me at least) 
+//the rest is transcribed to the best of my ability from the ghidra decompiler
         if unit_can_session{
             unsafe {IS_SESSION_ATTACK = true;}
+            
+            //This is not a good way to handle forcing a chain attack!!!
+            //While it functions correctly from a gameplay perspective, there are issues with the battle forecast UI.
+            //Specifically the "Chain Attack -> Dmg x 2" thing on the UI is not updating in sync with changing between advantaged and non-advantaged weapons
+            //I **assume** the issue is with the UI being updated before CalcOrders is being called but I have not personally confirmed that enough.
+            
+            //This whole mess is because I could not get a skill with the force chain attack flag to interact right with the efficacy and wep triangle conditions in Astra
+            //xml my beloathed
             let skill_flags = unit_session_skill.get_flag();
             unit_session_skill.set_flag(SkillData_Flags {value: skill_flags.value | SkillData_Flags::force_chain_attack().value});
 
@@ -294,13 +335,12 @@ pub fn battlecalculator_calcorders(
     }
 }
 
-
+//If the units are sessioning, sort them sessions.
 #[unity::hook("App", "BattleCalculator", "CalcChainAttackSides")]
 pub fn battlecalculator_calcchainattacksides(
     this: BattleCalculator, 
     current: BattleInfoSide,
-    method_info: OptionalMethod
-) -> List_1<BattleInfoSide> {
+    method_info: OptionalMethod) -> List_1<BattleInfoSide> {
 
     let original = call_original!(this, current, method_info);
 
@@ -312,6 +352,8 @@ pub fn battlecalculator_calcchainattacksides(
         original
     }
 }
+
+//This changes the text on the battle forcast. Not an elegant way to do this i guess
 #[unity::hook("App", "MapBattleInfoSequenceAttack", "SetSceneResult")]
 pub fn mapbattleinfosequenceattack_setsceneresult(
     this: MapBattleInfoSequenceAttack,
@@ -327,32 +369,10 @@ pub fn mapbattleinfosequenceattack_setsceneresult(
         }
     }
 }
-/*
-#[unity::hook("App", "UnitCalculator", "AddCommand")]
-fn add_command_hook(calculator: &mut GameCalculator, method_info: OptionalMethod) {
-    call_original!(calculator, method_info);
-    active::register_active_session(calculator);
-}
-
-mod calculator_list {
-    use unity::prelude::*;
-
-    #[unity::class(namespace = "App", name = "List")]
-    pub struct ListFloats {
-        pub items: &'static Array<f32>,
-        pub size: i32,
-        pub version: i32,
-    }
-}
-
-pub use calculator_list::{ListFloats, IListFloats};
-*/
 
 #[skyline::main(name = "session_attacks")]
 pub fn main() {
-    //skyline::install_hook!(battlecalculator_calcchainattacksides);
     skyline::install_hook!(mapbattleinfosequenceattack_setsceneresult);
     skyline::install_hook!(battlecalculator_calcorders);
     skyline::install_hook!(battlecalculator_calcchainattacksides);
-    //skyline::install_hook!(add_command_hook);
 }
