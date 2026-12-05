@@ -32,8 +32,6 @@ use engage::app::ISkillDataMethods;
 use engage::app::ItemData;
 use engage::system::collections::generic::IList_1Methods;
 use engage::system::collections::generic::IList_1;
-use engage::app::CalculatorManager;
-use engage::app::gamecalculator::GameCalculator;
 mod skills;
 
 static mut IS_SESSION_ATTACK: bool = false;
@@ -126,7 +124,7 @@ pub fn get_session_units (
         for mut skill_ent in skill_list.iter(){
             let skill = skill_ent.get_skill();
             let my_sid = skill.m_prefixless_sid().to_string();           
-            if let Some(session_skill) = skills::SESSION_SKILLS.iter().find(|session_skill| session_skill.sid == my_sid){
+            if let Some(_session_skill) = skills::SESSION_SKILLS.iter().find(|_session_skill| _session_skill.sid == my_sid){
                     unit_equipped_skills.add(skill);
                 }
         }
@@ -160,7 +158,7 @@ pub fn sort_session_attacks (
     current: BattleInfoSide, 
     chain_unit_list: List_1<BattleInfoSide>, 
     session_unit_list: Vec<SessionUnit>) -> List_1<BattleInfoSide> {
-    unsafe {
+    //unsafe {
         //ACTIVE_SESSION_UNITS.clear();
     
         let mut candidate_list: Vec<SessionUnit> = Vec::new();
@@ -187,7 +185,7 @@ pub fn sort_session_attacks (
 
         //ACTIVE_SESSION_UNITS.extend(longest_list);
         new_chain_list
-    }
+    //}
 }
 pub fn find_longest_session(
     session_unit_list: &Vec<SessionUnit>,
