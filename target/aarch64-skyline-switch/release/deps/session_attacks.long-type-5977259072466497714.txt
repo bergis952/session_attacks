@@ -1,1 +1,0 @@
-<Vec<&SessionUnit> as IntoIterator>::Item == SessionUnit

@@ -11,7 +11,8 @@ titleid = "01006A800016E000" # Smash Ultimate
 crate-type = ["cdylib"]
 
 [dependencies]
-engage-il2cpp = { git = "https://github.com/DivineDragonFanClub/engage-il2cpp", tag = "0.1.1", version = "0.1.1" , features = [
+engage-il2cpp = { git = "https://github.com/DivineDragonFanClub/engage-il2cpp", tag = "0.1.3", version = "0.1.3" , features = [
+    "unity_engine-component",
     "app-battlecalculator",
     "app-battledetail",
     "app-battleinfo",
@@ -38,9 +39,17 @@ engage-il2cpp = { git = "https://github.com/DivineDragonFanClub/engage-il2cpp", 
     "system-collections-generic-dictionary_2",
     "system-collections-generic-list_1",
     "system-object",
+    "combat-combatrecord",
+    "combat-side",
+    "combat-skillstack",
+    "combat-phase",
+    "combat-character",
+    "app-mapsimplebattle-types",
+    "app-triggeredskilllistsetter",
+    "root-combatgaugecontroller",
 ] }
 skyline = "0.6.0"
-unity-nx = { git = "https://github.com/DivineDragonFanClub/unity-nx", tag = "0.1.1", version = "0.1.0" }
+unity-nx = { git = "https://github.com/DivineDragonFanClub/unity-nx", tag = "0.1.3", version = "0.1.3" }
 
 [profile.dev]
 panic = "abort"
