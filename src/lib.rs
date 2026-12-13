@@ -302,6 +302,11 @@ pub fn battlecalculator_calcorders(
     this: BattleCalculator,
     orders: BattleCalculator_OrderList,
     _method_info: OptionalMethod) -> bool {
+    
+    unsafe{
+        ACTIVE_SESSION_UNITS.clear();
+    }
+
     let orders_list = orders.base().m_list();
     let mut index_b = 1;
 
