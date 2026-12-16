@@ -1,4 +1,3 @@
-
 use unity::prelude::*;
 use unity::IlNull;
 use engage::unity_engine::IComponentMethods;
@@ -43,31 +42,10 @@ use engage::combat::ISkillStackMethods;
 use engage::combat::ISkillStack;
 use engage::combat::IPhaseMethods;
 use engage::combat::SkillStack;
-use engage::combat::ICharacterMethods;
-use engage::system::IObjectMethods;
-use engage::app::ISkillArrayMethods;
-use engage::app::SkillData_Categorys;
-use engage::app::ITriggeredSkillListSetterMethods;
-use engage::app::TriggeredSkillListSetter;
-use engage::app::IMapSimpleBattle;
-use engage::app::MapSimpleBattle;
-use engage::app::SingletonClass_1;
-use engage::app::BattleInfo;
-use engage::app::BattleSceneList;
-use engage::app::BattleSide_Type;
-use engage::root::CombatGaugeController;
-use engage::root::ICombatGaugeControllerMethods;
-use engage::prelude::Cast;
-use engage::app::Unit;
-use engage::app::TriggeredSkillListSetter_ShowSkill;
-use engage::app::ITriggeredSkillListSetter;
-use engage::app::ITriggeredSkillListSetter_ShowSkill;
-use engage::root::ICombatGaugeController;
-use engage::app::IBattleScene;
-use engage::app::IStructBase;
 use engage::app::BattleScene_Result;
-use engage::app::SkillData_Timings;
 use engage::app::SkillData_Actions;
+use engage::app::BattleSceneList;
+use engage::app::MapSequenceTargetSelect;
 mod skills;
 
 static mut IS_SESSION_ATTACK: bool = false;
@@ -280,16 +258,6 @@ pub fn can_anyone_follow<'a>(
     }
     return (false, follow_units);
 }
-pub fn assign_skills(unit: SessionUnit) -> SkillData{
-    let skill_data = unit.active_session.unwrap();
-    let sid = skill_data.get_sid().to_string();
-    let gui_sid = format!("{}GUI", sid);
-    let new_skill_data = SkillData::read_skill(Il2CppString::new(&gui_sid));
-    if new_skill_data.is_null(){
-        println!("Failed to find {}", gui_sid);
-    }
-    return new_skill_data;
-}
 //Hooks
 //don't know if there was a better way of doing this than just rewritting CalcOrders...
 //All I'm doing here is near the end where I'm figuring out if we are in a session attack, then swapping the order from:
@@ -407,172 +375,42 @@ pub fn mapbattleinfosequenceattack_setsceneresult(
     offense: i32,
     defense: i32,
     method_info: OptionalMethod,) {    
-    call_original!(this, offense, defense, method_info);
-    if offense == 1 {
-        if unsafe {IS_SESSION_ATTACK} {
-            let txt = Mess::get("MID_MSG_POPUP_SESSIONATTACK");
-            InfoUtil::try_set_text(this.m_offense_result(), txt);
-        }
-    }
-}
 
-#[unity::hook("App", "TriggeredSkillListSetter", "HideSkillDisplay")]
-pub fn triggeredskilllistsetter_hideskilldisplay(
-    this: TriggeredSkillListSetter,
-    method_info: OptionalMethod,
-) {
-    println!("Before calling TriggeredSkillListSetter_HideSkillListDisplay");
-    let og = call_original!(this, method_info);
-    println!("Before calling TriggeredSkillListSetter_HideSkillListDisplay");
-    og
-}
+    let mut result = this.m_offense_result();
+    let mut mid = "";
+    InfoUtil::try_set_active(this.m_offense_result().get_game_object(), offense != 4);
+    InfoUtil::try_set_active(this.m_defense_result().get_game_object(), defense != 4);
 
-#[unity::hook("", "CombatGaugeController", "SetupBattleAtk")]
-pub fn combatgaugecontroller_setupbattleatk (
-    this: CombatGaugeController,
-    side_type: i32,
-    info: BattleInfo,
-    scene_list: BattleSceneList,
-    side: BattleInfoSide,
-    method_info: OptionalMethod,
-) {
-    println!("CombatGaugeController_SetupBattleAtk");
-    call_original!(this, side_type, info, scene_list, side, method_info);
-    println!("Call Original");
-    println!("Scene list size: {}", scene_list.m_list().size());
-    println!("Active session units: {}", unsafe { ACTIVE_SESSION_UNITS.len() });
-
-    //this stuff is kinda... idk i don't know if it's the right way to do it but it's a way
-    //So the BattleScene_List has a bunch of BattleScenes in it, and each unit in the battle (Offense, Deffense, Chain_Offense, etc)
-    //Now each of these Scenes has a spot for a skill but the Chain Attack activating skills don't start appearing until a Unit's third scene
-        //I *assume* this has something to do with skill.xml timing but that is an assumption based on no observed evidence.
-    let mut waiting_for_check = false;
-    let mut skip_number = 0;
-    let mut current_chain_side = BattleSide_Type::none();
-//Itterates through all the scenes until it finds a scene with the BattleSide_Type "chain_offense[1-24]"
-    for (index, scene) in scene_list.m_list().iter().enumerate(){
-        println!("Scene index: {}", index);
-        let side = scene.m_side();
-        println!("Scene side: {}", side.value);
-        let is_chain = check_is_chain(side);
-        println!("Is chain: {}", is_chain);
-        if !waiting_for_check {
-            if is_chain {
-                waiting_for_check = true;
-                skip_number = 2;
-                current_chain_side = side;
+    if offense != 4{
+        if offense == 1 {
+            if unsafe {IS_SESSION_ATTACK} {
+                mid = "MID_MSG_POPUP_SESSIONATTACK";
             }
-            continue;
-        }
-//Then, we skip ahead two spots
-        println!("Waiting: {}, Skip count: {}", waiting_for_check, skip_number);
-        if skip_number > 0 {
-            skip_number -= 1;
-            println!("Skipping scene. Remaining: {}", skip_number);
-            continue;
-        }
-//Then... we keep going looking for a scene with no skill assigned yet
-        let skill_index = scene.m_skill();
-        println!("Scene skill index: {}", skill_index);
-
-        if skill_index != 0 {
-            waiting_for_check = false;
-            continue;
-        }
-//And then we add the skill (if there's a free spot, if there are too many skills already )
-        println!("Looking for session unit at index: {}", index);
-
-        let scene_unit = match find_unit_at_index(side.value) {
-            Some(unit) => {
-                println!("Found session unit.");
-                unit
-            },
-            None => {
-                println!("No session unit found at index: {}", index);
-                continue;
+            else {
+                mid = "MID_MSG_POPUP_CHAINATTACK";
             }
-        };
-        let skill = assign_skills(scene_unit);
-        if !skill.is_null(){
-            println!("Active session skill index: {}", skill.index());
-            scene.set_m_skill(skill.index());
-            println!("Assigned scene skill.");
         }
-        else{
-            println!("Session unit has no active skill."); 
+        else if offense == 0 {
+            mid = "MID_MSG_POPUP_BREAK";
         }
+        let o_message = Mess::get(mid);
+        InfoUtil::try_set_text(result, o_message);
     }
-}
-pub fn find_unit_at_index(scene_type: i32) -> Option<SessionUnit> {
-    unsafe{
-        println!("Scene Type: {}", scene_type);
-        println!("Session Unit Indecies:");
-        for s in ACTIVE_SESSION_UNITS.iter(){
-            println!("{}", s.original_index);
+    if defense == 4 {
+        return;
+    }
+    if defense == 3 {
+        result = this.m_defense_result();
+        mid = "MSID_DefenseStyle";
+    }
+    else {
+        if defense != 2 {
+            return;
         }
-
-        if let Some(session_unit) = ACTIVE_SESSION_UNITS.iter().find(|session_unit| (session_unit.original_index + 2) == scene_type){
-            return Some(session_unit.clone());
-        }
+        mid = "MID_MSG_POPUP_CHAINGUARD";
     }
-    None
-}
-pub fn check_is_chain(side: BattleSide_Type) -> bool {
-    let is_chain = [
-        BattleSide_Type::chain_offense1(),
-        BattleSide_Type::chain_offense2(),
-        BattleSide_Type::chain_offense3(),
-        BattleSide_Type::chain_offense4(),
-        BattleSide_Type::chain_offense5(),
-        BattleSide_Type::chain_offense6(),
-        BattleSide_Type::chain_offense7(),
-        BattleSide_Type::chain_offense8(),
-        BattleSide_Type::chain_offense9(),
-        BattleSide_Type::chain_offense10(),
-        BattleSide_Type::chain_offense11(),
-        BattleSide_Type::chain_offense12(),
-        BattleSide_Type::chain_offense13(),
-        BattleSide_Type::chain_offense14(),
-        BattleSide_Type::chain_offense15(),
-        BattleSide_Type::chain_offense16(),
-        BattleSide_Type::chain_offense17(),
-        BattleSide_Type::chain_offense18(),
-        BattleSide_Type::chain_offense19(),
-        BattleSide_Type::chain_offense20(),
-        BattleSide_Type::chain_offense21(),
-        BattleSide_Type::chain_offense22(),
-        BattleSide_Type::chain_offense23(),
-        BattleSide_Type::chain_offense24(),
-    ].iter().any(|kind| kind.value == side.value);
-    is_chain
-}
-
-#[unity::hook("App", "TriggeredSkillListSetter.ShowSkill", "Show")]
-pub fn triggeredskilllistsettershowskill_show(
-    this: TriggeredSkillListSetter_ShowSkill,
-    data: SkillData,
-    time: f32,
-    method_info: OptionalMethod,
-){
-    let sd = this.m_data();
-    if !sd.is_null(){
-        println!("Show Skill: {}", sd.get_name().to_string());
-    }
-    if !data.is_null(){
-        println!("Skill Data: {}", data.get_name().to_string());
-    }
-    call_original!(this, data, time, method_info);
-}
-
-#[unity::hook("App", "BattleCalculator", "CalcActiveSkill")]
-pub fn battlecalculator_calcactiveskill2(
-    this: BattleCalculator,
-    timing: SkillData_Timings,
-    action: SkillData_Actions,
-    current: BattleInfoSide,
-    method_info: OptionalMethod,
-) -> BattleScene_Result {
-    call_original!(this, timing, action, current, method_info)
+    let d_message = Mess::get(mid);
+    InfoUtil::try_set_text(result, d_message);
 }
 
 #[unity::hook("App", "BattleCalculator", "AddSkillScene")]
@@ -585,36 +423,60 @@ pub fn battlecalculator_addskillscene(
 ) -> BattleScene_Result {
     unsafe {
         let unit = current.m_unit().get_name();
-        let skill_name = skill.get_name();
-        //println!("Unit: {}", unit.to_string());
-        //println!("AddSkillScene: {}", skill_name.to_string());
+        let skill_sid = skill.get_prefixless_sid().to_string();
+        //IF there is anyone in ACTIVE_SESSION_UNITS
         if ACTIVE_SESSION_UNITS.is_empty(){
-            println!("Active Session Units is empty.");
+            //println!("Active Session Units is empty.");
+            if let Some(session_skill) = skills::SESSION_SKILLS.iter().find(|session_skill| session_skill.sid == skill_sid){
+                let dummy = BattleScene_Result::none();
+                return dummy;
+            }
         }
         else {
             if let Some(session_unit) = ACTIVE_SESSION_UNITS.iter().find(|session_unit| (session_unit.battle_info.m_unit().get_pid()) == current.m_unit().get_pid()){
-                println!("{} is in ACTIVE_SESSION_UNITS.", unit.to_string());
-                if session_unit.active_session.unwrap().get_sid() == skill.get_sid(){
-                    println!("{} is an active session skill.", skill_name);
-                }
-                else {
-                    println!("{} is not relevant.", skill_name);
-                    let dummy = BattleScene_Result::none();
-                    return dummy;
+                //println!("{} is in ACTIVE_SESSION_UNITS.", unit.to_string());
+                //And IF this skill is one of the unit's equipped session skills
+                if let Some(session_skill) = session_unit.equipped_sids.iter().find(|session_skill| (session_skill.get_name()) == skill.get_name()){
+                    //println!("{} is a session skill.", skill_name);
+                    //And and IF this skill is the skill that detirmines order
+                    //then we let things continue
+                    if session_unit.active_session.unwrap().get_sid() == skill.get_sid(){
+                        //println!("{} is an active session skill.", skill_name);
+                    }
+                    //else it gets obliterated 
+                    else {
+                        //println!("{} is not relevant.", skill_name);
+                        let dummy = BattleScene_Result::none();
+                        return dummy;
+                    }
                 }
             }
         }
-        println!("Calling AddSkillScene for {} and {}.", unit.to_string(), skill_name);
+        //println!("Calling AddSkillScene for {} and {}.", unit.to_string(), skill_name);
         call_original!(this, skill, action, current, method_info)  
     }
 }
 
+#[unity::hook("App", "MapSequenceTargetSelect", "UpdateInfo")]
+pub fn mapsequencetargetselect_updateinfo2(
+    this: MapSequenceTargetSelect,
+    method_info: OptionalMethod,
+){
+    println!("TargetSelect UpdateInfo");
+    unsafe {
+        println!("[before] Is Session Attack? {}", IS_SESSION_ATTACK);
+    }
+    call_original!(this, method_info);
+    unsafe {
+        println!("[after] Is Session Attack? {}", IS_SESSION_ATTACK);
+    }
+    call_original!(this, method_info);
+}
+
 #[skyline::main(name = "session_attacks")]
 pub fn main() {
-    //skyline::install_hook!(triggeredskilllistsettershowskill_show);
+    skyline::install_hook!(mapsequencetargetselect_updateinfo2);
     
-    //skyline::install_hook!(combatgaugecontroller_setupbattleatk);
-    //skyline::install_hook!(triggeredskilllistsetter_hideskilldisplay);
     skyline::install_hook!(mapbattleinfosequenceattack_setsceneresult);
     skyline::install_hook!(battlecalculator_calcorders);
     skyline::install_hook!(battlecalculator_calcchainattacksides);
